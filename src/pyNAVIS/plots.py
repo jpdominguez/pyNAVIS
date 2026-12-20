@@ -96,7 +96,7 @@ class Plots:
             print('SPIKEGRAM CALCULATION', time.time() - start_time)
 
         plt.title(graph_title, fontsize='x-large')
-        plt.xlabel('Timestamp ($\mu$s)', fontsize='large')
+        plt.xlabel(r'Timestamp ($\mu$s)', fontsize='large')
         plt.xlim([spikes_file.min_ts, spikes_file.max_ts])
         plt.ylabel('Address', fontsize='large')
         plt.ylim([0, mid_address * (settings.mono_stereo + 1)])
@@ -164,7 +164,7 @@ class Plots:
             plt.imshow(sonogram, aspect="auto", cmap='hot', rasterized=True)  # , aspect="auto")
             plt.gca().invert_yaxis()
 
-            plt.xlabel('Bin (' + str(settings.bin_size) + '$\mu$s width)', fontsize='large')
+            plt.xlabel('Bin (' + str(settings.bin_size) + r'$\mu$s width)', fontsize='large')
             plt.ylabel('Address', fontsize='large')
 
             plt.title(graph_title, fontsize='x-large')
@@ -317,7 +317,7 @@ class Plots:
         avg_fig = plt.figure()
         avg_fig.canvas.manager.set_window_title(graph_title)
         plt.title(graph_title, fontsize='x-large')
-        plt.xlabel('Bin (' + str(settings.bin_size) + '$\mu$s width)', fontsize='large')
+        plt.xlabel('Bin (' + str(settings.bin_size) + r'$\mu$s width)', fontsize='large')
         plt.ylabel('No. of spikes', fontsize='large')
 
         plt.plot(bins / settings.bin_size, average_activity_L, label='Left cochlea', rasterized=True)
@@ -412,7 +412,7 @@ class Plots:
                 plt.imshow(diff, vmin=-100, vmax=100, aspect="auto", cmap=cm, rasterized=True)  # , aspect="auto")
                 plt.gca().invert_yaxis()
 
-                plt.xlabel('Bin (' + str(settings.bin_size) + '$\mu$s width)', fontsize='large')
+                plt.xlabel('Bin (' + str(settings.bin_size) + r'$\mu$s width)', fontsize='large')
                 plt.ylabel('Address', fontsize='large')
 
                 plt.title(graph_title, fontsize='x-large')
@@ -556,7 +556,7 @@ class Plots:
 
         # Set the label of each axis
         ax.set_xlabel('Neuron ID', fontsize='large')
-        ax.set_ylabel('Timestamp ($\mu$s)', fontsize='large')
+        ax.set_ylabel(r'Timestamp ($\mu$s)', fontsize='large')
         ax.set_zlabel('Freq. channel', fontsize='large')
 
         # Set the axis' limits for each axis according to the LocalizationSettings parameters
@@ -633,7 +633,7 @@ class Plots:
         mso_loc_fig = plt.figure()
         mso_loc_fig.canvas.manager.set_window_title(graph_title)
         plt.title(graph_title, fontsize='x-large')
-        plt.xlabel('Bin (' + str(settings.bin_size) + '$\mu$s width)', fontsize='large')
+        plt.xlabel('Bin (' + str(settings.bin_size) + r'$\mu$s width)', fontsize='large')
         plt.ylabel('Position (in degrees)', fontsize='large')
         plt.ylim([-1, localization_settings.mso_num_neurons_channel + 1])
 
