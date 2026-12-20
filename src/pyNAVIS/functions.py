@@ -283,10 +283,8 @@ class Functions:
 			first_address = left_right*addresses_per_cochlea
 			mask = (addresses >= first_address) & (addresses < first_address + addresses_per_cochlea)
 
-			spikes_file_mono = SpikesFile(addresses[mask] - first_address, timestamps[mask])
+			spikes_file_mono = SpikesFile(addresses[mask] - first_address, timestamps[mask].astype(np.int64))
 			spikes_file_mono.adapted = getattr(spikes_file, 'adapted', False)
-			spikes_file_mono.addresses = spikes_file_mono.addresses.tolist()
-			spikes_file_mono.timestamps = spikes_file_mono.timestamps.tolist()
 
 			if return_save_both == 0:
 				return spikes_file_mono
@@ -337,8 +335,6 @@ class Functions:
 			order = np.lexsort((new_addresses, new_timestamps))
 			spikes_file_new = SpikesFile(new_addresses[order], new_timestamps[order])
 			spikes_file_new.adapted = getattr(spikes_file, 'adapted', False)
-			spikes_file_new.addresses = spikes_file_new.addresses.tolist()
-			spikes_file_new.timestamps = spikes_file_new.timestamps.tolist()
 
 			if return_save_both == 0:
 				return spikes_file_new

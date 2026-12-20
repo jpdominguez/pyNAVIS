@@ -113,3 +113,10 @@ def test_segmenter_RT_saves_AEDAT(tmp_path):
     result = Splitters.segmenter_RT(SpikesFile([1, 2, 3], [0, 5, 9]), 2, 1, return_save_both=2,
                                     path=str(tmp_path / "out"), settings=settings)
     assert events(Loaders.loadAEDAT(str(tmp_path / "out.aedat"), settings)) == events(result) == [(2, 5), (3, 9)]
+
+
+def test_stereo_and_mono_conversions_return_arrays(spikes):
+    for result in (Functions.stereo_to_mono(spikes, 0, make_settings()),
+                   Functions.mono_to_stereo(spikes, make_settings(mono_stereo=0), 10)):
+        assert isinstance(result.addresses, np.ndarray)
+        assert isinstance(result.timestamps, np.ndarray)
