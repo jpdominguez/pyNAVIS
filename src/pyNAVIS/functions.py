@@ -23,8 +23,7 @@ import time
 
 import numpy as np
 
-# from .objects import LocalizationFile
-from .objects import SpikesFile
+from .objects import LocalizationFile, SpikesFile
 from .savers import Savers
 from .utils import Utils
 
@@ -143,12 +142,29 @@ class Functions:
 		It also adapts timestamps based on the tick frequency (ts_tick in the MainSettings).
 
 		Parameters:
-		  		spikes_file:
+		  		spikes_file (SpikesFile or LocalizationFile): File to adapt. In a LocalizationFile, the MSO and LSO timestamps are adapted together.
 				settings (MainSettings): Configuration parameters for the file to adapt.
 
 		Returns:
 				adapted_timestamps:  Adapted timestamps list.
 		"""
+		if isinstance(spikes_file, LocalizationFile):
+			mso_timestamps = np.asarray(spikes_file.mso_timestamps)
+			lso_timestamps = np.asarray(spikes_file.lso_timestamps)
+			if len(mso_timestamps) + len(lso_timestamps) == 0:
+				print("[Functions.adapt_timestamps] > The LocalizationFile timestamps are empty")
+				return
+
+			minimum_ts = 0
+			if settings.reset_timestamp:
+				# Both populations share the same time origin
+				minimum_ts = min(np.min(timestamps) for timestamps in (mso_timestamps, lso_timestamps) if len(timestamps) > 0)
+
+			spikes_file.mso_timestamps = ((mso_timestamps - minimum_ts) * settings.ts_tick).astype(np.int64)
+			spikes_file.lso_timestamps = ((lso_timestamps - minimum_ts) * settings.ts_tick).astype(np.int64)
+			spikes_file.adapted = True
+			return
+
 		if len(spikes_file.timestamps)>0:
 			# Convert to numpy array
 			timestamps = np.asarray(spikes_file.timestamps)

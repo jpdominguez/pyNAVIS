@@ -102,3 +102,29 @@ def test_mso_heatmap():
 def test_PDF_report(test_files, tmp_path, stereo):
     ReportFunctions.PDF_report(str(test_files / (STEREO + ".aedat")), stereo, str(tmp_path / "report.pdf"))
     assert (tmp_path / "report.pdf").read_bytes().startswith(b"%PDF")
+
+
+def test_adapt_timestamps_of_a_localization_file(stereo):
+    localization_file = LocalizationFile([0, 1], [13, 14], [1000, 2000], [0], [5], [500])
+    Functions.adapt_timestamps(localization_file, stereo)
+    np.testing.assert_array_equal(localization_file.mso_timestamps, [100, 300])
+    np.testing.assert_array_equal(localization_file.lso_timestamps, [0])
+
+
+@pytest.mark.filterwarnings("ignore:.*non-interactive.*", "ignore:.*non-GUI.*")
+def test_mso_localization_plot_leaves_gaps_without_spikes(stereo):
+    stereo.ts_tick, stereo.bin_size = 2, 100
+    # In microseconds: neuron 3 in the first bin, nothing in the second one and neuron 7 in the third one
+    localization_file = LocalizationFile([3, 7, 7], [13, 13, 13], [0, 110, 125], [], [], [])
+    for _ in range(2):  # ts_tick must be applied only once
+        Plots.mso_localization_plot(localization_file, stereo, LocalizationSettings(13, 16, 16))
+        np.testing.assert_array_equal(plt.gca().lines[0].get_ydata(), [3, np.nan, 7])
+
+
+@pytest.mark.filterwarnings("ignore:.*non-interactive.*", "ignore:.*non-GUI.*")
+def test_PDF_report_from_ZynqGrabber_file(test_files, tmp_path):
+    settings = MainSettings(num_channels=32, mono_stereo=1, ts_tick=80e-3, bin_size=100000, verbose=False)
+    ReportFunctions.PDF_report(str(test_files / "500Hz_head_sweep_stereo_32ch_ONOFF_zynq_decoded_events.txt"), settings,
+                               str(tmp_path / "report.pdf"), add_localization_report=True,
+                               localization_settings=LocalizationSettings(13, 16, 16))
+    assert (tmp_path / "report.pdf").read_bytes().startswith(b"%PDF")

@@ -75,7 +75,7 @@ class ReportFunctions:
             if spikes_file.min_ts != 0:
                 Functions.adapt_timestamps(spikes_file, settings)
             if add_localization_report == True:
-                localization_file.timestamps = Functions.adapt_timestamps(localization_file.timestamps, settings)
+                Functions.adapt_timestamps(localization_file, settings)
 
         if isinstance(spikes_file, SpikesFile):
             pdf = PdfPages(output_path)

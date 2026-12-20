@@ -191,7 +191,7 @@ class Plots:
                              size=11, ha='center', va='center', rotation=270)
 
             colorbar = plt.colorbar()
-            colorbar.set_label('No. of spikes', rotation=270, fontsize='large', labelpad=10)
+            colorbar.set_label('No. of spikes', rotation=270, fontsize='large', labelpad=20)
 
             return sng_fig
         else:
@@ -234,10 +234,11 @@ class Plots:
             if settings.mono_stereo == 1:
                 plt.bar(np.arange(settings.num_channels * (settings.on_off_both + 1)),
                         spikes_count[0:settings.num_channels * (settings.on_off_both + 1)],
-                        rasterized=True)
+                        width=1, alpha=0.5, label='Left cochlea', rasterized=True)
                 plt.bar(np.arange(settings.num_channels * (settings.on_off_both + 1)),
                         spikes_count[settings.num_channels * (settings.on_off_both + 1):settings.num_channels * 2 * (settings.on_off_both + 1)],
-                        rasterized=True)
+                        width=1, alpha=0.5, label='Right cochlea', rasterized=True)
+                plt.legend(loc='best', frameon=True)
             else:
                 plt.bar(np.arange(settings.num_channels * (settings.on_off_both + 1) * (settings.mono_stereo + 1)),
                         spikes_count, rasterized=True)
@@ -546,6 +547,10 @@ class Plots:
         ax = msospk_fig.add_subplot(111, projection='3d')
         msospk_fig.canvas.manager.set_window_title(graph_title)
 
+        # Convert the timestamps to microseconds if they were not adapted before
+        if not getattr(localization_file, 'adapted', False):
+            Functions.adapt_timestamps(localization_file, settings)
+
         # Plot all the spikes stored in the localization_file
         ax.scatter(localization_file.mso_neuron_ids, localization_file.mso_timestamps, localization_file.mso_channels,
                    s=dot_size)
@@ -594,6 +599,10 @@ class Plots:
 
         last_time = 0
 
+        # Convert the timestamps to microseconds if they were not adapted before
+        if start_at_zero and not getattr(localization_file, 'adapted', False):
+            Functions.adapt_timestamps(localization_file, settings)
+
         # Set the timestamps limits according to start_at_zero option
         if start_at_zero:
             total_time = max(localization_file.mso_timestamps)
@@ -622,9 +631,8 @@ class Plots:
 
             mso_activity[i, :] = spikes
 
-            index_max_activity = np.argmax(mso_activity[i])
-
-            mso_max_activity[i] = index_max_activity
+            # Without spikes there is no position to estimate, so a gap is left in the plot
+            mso_max_activity[i] = np.argmax(spikes) if np.any(spikes) else np.nan
 
         if verbose == True: print('MSO_LOCALIZATION PLOT CALCULATION', time.time() - start_time)
 
@@ -645,7 +653,7 @@ class Plots:
 
         plt.yticks(ticks=np.arange(localization_settings.mso_num_neurons_channel), labels=yticklabels, fontsize='small')
 
-        plt.plot(np.arange(math.ceil(total_time / settings.bin_size)), mso_max_activity, label='Position estimation')
+        plt.plot(np.arange(math.ceil(total_time / settings.bin_size)), mso_max_activity, marker='.', label='Position estimation')
 
         # Add some text to clarify the results
         plt.annotate('Left side',
