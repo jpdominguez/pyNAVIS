@@ -255,9 +255,7 @@ class Loaders:
                     i += 1
             except Exception as inst:
                 pass
-        spikes_file = SpikesFile([], [])
-        spikes_file.addresses = events_nas
-        spikes_file.timestamps = timestamps_nas
+        spikes_file = SpikesFile(events_nas, timestamps_nas)
 
         localization_file = LocalizationFile([], [], [], [], [], [])
         localization_file.mso_neuron_ids = neuron_ids_mso
@@ -379,9 +377,7 @@ class Loaders:
                     # Other case
                     print("[Loaders.loadCSVLocalization] > DataError: Auditory model not recognized!")
 
-        spikes_file = SpikesFile([], [])
-        spikes_file.addresses = addresses_nas
-        spikes_file.timestamps = timestamps_nas
+        spikes_file = SpikesFile(addresses_nas, timestamps_nas)
 
         localization_file = LocalizationFile([], [], [], [], [], [])
         localization_file.mso_neuron_ids = neuron_ids_mso
@@ -460,9 +456,7 @@ class Loaders:
                 # Other case
                 print("[Loaders.loadZynqGrabberData] > DataError: Auditory model not recognized!")
 
-        spikes_file = SpikesFile([], [])
-        spikes_file.addresses = addresses
-        spikes_file.timestamps = timestamps
+        spikes_file = SpikesFile(addresses, timestamps)
 
         localization_file = LocalizationFile([], [], [], [], [], [])
         localization_file.mso_neuron_ids = neuron_ids_mso
