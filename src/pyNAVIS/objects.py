@@ -8,6 +8,7 @@ class SpikesFile:
     Attributes:
             timestamps (int[]): Timestamps of the file.
             addresses (int[]): Addresses of the file.
+            adapted (boolean): True if ts_tick has already been applied to the timestamps (see Functions.adapt_timestamps).
     Note:
             Timestamps and addresses are matched, which means that timestamps[0] is the timestamp for the spike with address addresses[0].
     """
@@ -15,6 +16,7 @@ class SpikesFile:
     def __init__(self, addresses=[], timestamps=[]):
         self.addresses = addresses
         self.timestamps = timestamps
+        self.adapted = False
         if len(timestamps) > 0:
             self.max_ts_index = np.argmax(timestamps)
             self.max_ts = timestamps[self.max_ts_index]

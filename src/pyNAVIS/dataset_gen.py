@@ -22,6 +22,7 @@
 import os
 import time
 import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 
 from .functions import Functions
@@ -153,7 +154,8 @@ class DatasetGenerators:
         for file in files:
             spikes_file = Loaders.loadAEDAT(file, settings)
             Functions.adapt_timestamps(spikes_file, settings)
-            histogram_data = Plots.histogram(spikes_file, settings)
+            histogram_data, histogram_figure = Plots.histogram(spikes_file, settings)
+            plt.close(histogram_figure)
             np.savetxt(os.path.join(path_output_folder, os.path.basename(file)) + ".csv", histogram_data, delimiter=",", fmt='%d')
             
             if verbose == True:

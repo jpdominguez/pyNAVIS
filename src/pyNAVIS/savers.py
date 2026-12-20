@@ -21,6 +21,9 @@
 
 import struct
 import time
+
+import numpy as np
+
 from .utils import Utils
 
 class Savers:
@@ -41,18 +44,22 @@ class Savers:
         """
 
         if verbose == True: start_time = time.time()
-        unpack_param = '>L'
-        if settings.address_size == 2:
-            unpack_param = ">H"
-        elif settings.address_size == 4:
-            unpack_param = ">L"
+        address_type = '>u2' if settings.address_size == 2 else '>u4'
+
+        addresses = np.asarray(spikes_file.addresses).astype(np.int64)
+        timestamps = (np.asarray(spikes_file.timestamps).astype(np.float64) // settings.ts_tick).astype(np.int64)
+
+        # NumPy would silently wrap the values that do not fit in the output format
+        for name, values, data_type in (('address', addresses, address_type), ('timestamp', timestamps, '>u4')):
+            if len(values) > 0 and (values.min() < 0 or values.max() > np.iinfo(data_type).max):
+                raise struct.error("[Savers.save_AEDAT] > At least one " + name + " does not fit in the AEDAT format")
+
+        events = np.empty(len(addresses), dtype=[('address', address_type), ('timestamp', '>u4')])
+        events['address'] = addresses
+        events['timestamp'] = timestamps
 
         with open(path + '.aedat', 'wb') as f:
-            for i in range(len(spikes_file.addresses)):
-                addr = struct.pack(unpack_param, int(spikes_file.addresses[i]))
-                ts = struct.pack('>L', int(spikes_file.timestamps[i]//settings.ts_tick))
-                f.write(addr)
-                f.write(ts)
+            f.write(events.tobytes())
             if verbose == True:
                 print("AEDAT file saved correctly.Took:", time.time() - start_time, 'seconds')
 
@@ -153,11 +160,11 @@ class Savers:
                         f.write(str(int(spikes_file_ordered.timestamps[i]-spikes_file_ordered.timestamps[i-1])) + '\n')
         else:
             with open(path + '_relativeTS.txt', 'w') as f:
-                for i in range(len(spikes_file.addresses)):
+                for i in range(len(spikes_file_ordered.addresses)):
                     if i == 0:
-                        f.write(str(spikes_file.addresses[i]) + separator + str(0) + '\n')
+                        f.write(str(spikes_file_ordered.addresses[i]) + separator + str(0) + '\n')
                     else:
-                        f.write(spikes_file.addresses[i] + separator + str(int(spikes_file_ordered.timestamps[i]-spikes_file_ordered.timestamps[i-1])) + '\n')
+                        f.write(str(spikes_file_ordered.addresses[i]) + separator + str(int(spikes_file_ordered.timestamps[i]-spikes_file_ordered.timestamps[i-1])) + '\n')
         if verbose == True:
             print("TXT file saved correctly. Took:", time.time() - start_time, "seconds")
 

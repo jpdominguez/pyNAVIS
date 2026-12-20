@@ -19,8 +19,6 @@
 ##                                                                             ##
 #################################################################################
 
-import copy
-import random
 import time
 
 import numpy as np
@@ -167,13 +165,35 @@ class Functions:
 				adapted_timestamps = timestamps * settings.ts_tick
 
 				# Update the maximum and minimum values
-				spikes_file.max_ts = adapted_timestamps[spikes_file.max_ts_index] * settings.ts_tick
-				spikes_file.min_ts = adapted_timestamps[spikes_file.min_ts_index] * settings.ts_tick
+				spikes_file.max_ts = np.max(adapted_timestamps)
+				spikes_file.min_ts = np.min(adapted_timestamps)
 
 			# Update the timestamps
 			spikes_file.timestamps = adapted_timestamps.astype(dtype=np.dtype(">u" + str(settings.timestamp_size)))
+			spikes_file.adapted = True
 		else:
 			print("[Functions.adapt_timestamps] > The SpikesFile timestamps are empty")
+
+
+	@staticmethod
+	def start_timestamps_at_zero(spikes_file, settings):
+		"""
+		Makes the timestamps of a SpikesFile start at 0. ts_tick is only applied if the timestamps were not adapted before, so that it is never applied twice.
+
+		Parameters:
+				spikes_file (SpikesFile): File to modify.
+				settings (MainSettings): Configuration parameters for the file.
+
+		Returns:
+				None.
+		"""
+		if getattr(spikes_file, 'adapted', False) and len(spikes_file.timestamps) > 0:
+			timestamps = np.asarray(spikes_file.timestamps)
+			spikes_file.timestamps = timestamps - np.min(timestamps)
+			spikes_file.min_ts = 0
+			spikes_file.max_ts = np.max(spikes_file.timestamps)
+		else:
+			Functions.adapt_timestamps(spikes_file, settings)
 
 
 	@staticmethod
@@ -204,27 +224,31 @@ class Functions:
 		"""
 
 		if settings.on_off_both == 1:
-			prevSpike = [None] * (settings.num_channels) * (1 + settings.mono_stereo)
-			phaseLockedAddrs = []
-			phaseLockedTs = []
-			for i in range(len(spikes_file.addresses)):
-				if prevSpike[spikes_file.addresses[i]//2] == None:
-					prevSpike[spikes_file.addresses[i]//2] = spikes_file.addresses[i]%2
-				else:
-					if (prevSpike[spikes_file.addresses[i]//2] == 0 and spikes_file.addresses[i]%2 == 1) or ((prevSpike[spikes_file.addresses[i]//2] == 1 and spikes_file.addresses[i]%2 == 0) and posNeg_both):
-						phaseLockedAddrs.append(spikes_file.addresses[i]//2)
-						phaseLockedTs.append(spikes_file.timestamps[i])
-						prevSpike[spikes_file.addresses[i]//2] = spikes_file.addresses[i]%2
-					else:
-						prevSpike[spikes_file.addresses[i]//2] = spikes_file.addresses[i]%2
-			spikes_file = SpikesFile([], [])
-			spikes_file.addresses = phaseLockedAddrs
-			spikes_file.min_ts = np.min(phaseLockedTs)
-			spikes_file.max_ts = np.max(phaseLockedTs)
-			spikes_file.min_ts_index = np.argmin(phaseLockedTs)
-			spikes_file.max_ts_index = np.argmax(phaseLockedTs)
-			spikes_file.timestamps = phaseLockedTs
-			return spikes_file
+			addresses = np.asarray(spikes_file.addresses).astype(np.int64)
+			timestamps = np.asarray(spikes_file.timestamps)
+			channels = addresses // 2
+			polarities = addresses % 2
+
+			# Group the spikes by channel, keeping their original order within each channel
+			order = np.argsort(channels, kind='stable')
+			sorted_channels = channels[order]
+			sorted_polarities = polarities[order]
+
+			# Compare each spike with the previous one from the same channel
+			same_channel = sorted_channels[1:] == sorted_channels[:-1]
+			if posNeg_both:
+				changes = sorted_polarities[1:] != sorted_polarities[:-1]
+			else:
+				changes = (sorted_polarities[:-1] == 0) & (sorted_polarities[1:] == 1)
+
+			# Recover the original order of the selected spikes
+			indexes = np.sort(order[1:][same_channel & changes])
+
+			phase_locked_file = SpikesFile(channels[indexes], timestamps[indexes])
+			phase_locked_file.adapted = getattr(spikes_file, 'adapted', False)
+			phase_locked_file.addresses = phase_locked_file.addresses.tolist()
+			phase_locked_file.timestamps = phase_locked_file.timestamps.tolist()
+			return phase_locked_file
 		else:
 			print("[Functions.phase_lock] > SettingsError: this functionality cannot be applied to files that do not have ON/positive and OFF/negative addresses. Check the on_off_both setting for more information.")
 
@@ -251,13 +275,18 @@ class Functions:
 		"""
 
 		if settings.mono_stereo:
-			addr_ts = list(zip(spikes_file.addresses, spikes_file.timestamps))
-			addr_ts = [x for x in addr_ts if x[0] >= left_right*settings.num_channels*(settings.on_off_both + 1) and x[0] < (left_right+1)*settings.num_channels*(settings.on_off_both + 1)]
+			addresses = np.asarray(spikes_file.addresses).astype(np.int64)
+			timestamps = np.asarray(spikes_file.timestamps)
 
-			spikes_file_mono = Utils.extract_addr_and_ts(addr_ts)
-			if left_right:
-				spikes_file_mono.addresses = [x-left_right*settings.num_channels*(settings.on_off_both + 1) for x in spikes_file_mono.addresses]
+			# Select the spikes from the desired cochlea
+			addresses_per_cochlea = settings.num_channels*(settings.on_off_both + 1)
+			first_address = left_right*addresses_per_cochlea
+			mask = (addresses >= first_address) & (addresses < first_address + addresses_per_cochlea)
 
+			spikes_file_mono = SpikesFile(addresses[mask] - first_address, timestamps[mask])
+			spikes_file_mono.adapted = getattr(spikes_file, 'adapted', False)
+			spikes_file_mono.addresses = spikes_file_mono.addresses.tolist()
+			spikes_file_mono.timestamps = spikes_file_mono.timestamps.tolist()
 
 			if return_save_both == 0:
 				return spikes_file_mono
@@ -293,17 +322,23 @@ class Functions:
 		"""
 
 		if settings.mono_stereo == 0:
-			spikes_file_new = copy.deepcopy(spikes_file)
-			newAddrs = [(x + settings.num_channels*(settings.on_off_both+1)) for x in spikes_file_new.addresses]
-			spikes_file_new.addresses.extend(newAddrs)
-			newTs = [(x + delay) for x in spikes_file_new.timestamps]
-			spikes_file_new.timestamps.extend(newTs)
-			addr_ts = list(zip(spikes_file_new.addresses, spikes_file_new.timestamps))
-			addr_ts = sorted(addr_ts, key=lambda v: (v, random.random())) #key=getKey)  #THIS DISORDERS TSS
-			spikes_file_new = Utils.extract_addr_and_ts(addr_ts)
+			addresses = np.asarray(spikes_file.addresses).astype(np.int64)
+			timestamps = np.asarray(spikes_file.timestamps)
+			if timestamps.dtype.kind == 'u':
+				# Signed integers are needed to support negative delays
+				timestamps = timestamps.astype(np.int64)
 
+			new_addresses = np.concatenate((addresses, addresses + settings.num_channels*(settings.on_off_both+1)))
+			new_timestamps = np.concatenate((timestamps, timestamps + delay))
 			if delay < 0:
-				spikes_file_new.timestamps = [x-delay for x in spikes_file_new.timestamps]
+				new_timestamps = new_timestamps - delay
+
+			# Sort by timestamp (and by address when timestamps are equal)
+			order = np.lexsort((new_addresses, new_timestamps))
+			spikes_file_new = SpikesFile(new_addresses[order], new_timestamps[order])
+			spikes_file_new.adapted = getattr(spikes_file, 'adapted', False)
+			spikes_file_new.addresses = spikes_file_new.addresses.tolist()
+			spikes_file_new.timestamps = spikes_file_new.timestamps.tolist()
 
 			if return_save_both == 0:
 				return spikes_file_new
@@ -334,19 +369,22 @@ class Functions:
 		"""
 
 		if verbose == True: start_time = time.time()
-		spikes_per_channels_ts = []
-		spikes_per_channel_addr = []
-		for i in range(len(spikes_file.timestamps)):
-			if spikes_file.addresses[i] in addresses:
-				spikes_per_channels_ts.append(spikes_file.timestamps[i])
-				spikes_per_channel_addr.append(spikes_file.addresses[i])
+		all_addresses = np.asarray(spikes_file.addresses)
+		all_timestamps = np.asarray(spikes_file.timestamps)
+
+		mask = np.isin(all_addresses, list(addresses))
+		selected_addresses = all_addresses[mask].astype(np.int64)
+		selected_timestamps = all_timestamps[mask]
+		if reset_addresses == True and len(selected_addresses) > 0:
+			selected_addresses = selected_addresses - addresses[0]
+
+		# Order by timestamp, keeping the original order when timestamps are equal
+		order = np.argsort(selected_timestamps, kind='stable')
+		new_spikes_file = SpikesFile(selected_addresses[order], selected_timestamps[order])
+		new_spikes_file.adapted = getattr(spikes_file, 'adapted', False)
+		new_spikes_file.addresses = new_spikes_file.addresses.tolist()
+		new_spikes_file.timestamps = new_spikes_file.timestamps.tolist()
 		if verbose == True: print('EXTRACT CHANNELS CALCULATION', time.time() - start_time)
-		new_spikes_file = SpikesFile([], [])
-		new_spikes_file.addresses = spikes_per_channel_addr
-		if reset_addresses == True:
-			new_spikes_file.addresses = [addr - addresses[0] for addr in new_spikes_file.addresses]
-		new_spikes_file.timestamps = spikes_per_channels_ts
-		new_spikes_file = Utils.order_timestamps(new_spikes_file)
 		return new_spikes_file
 
 

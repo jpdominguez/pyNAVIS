@@ -297,10 +297,8 @@ class Loaders:
                 addresses.append(int(row[0]))
                 timestamps.append(int(row[1]))
 
-        spikes_file = SpikesFile([], [])
-        spikes_file.addresses = addresses
-        spikes_file.timestamps = timestamps
-        return spikes_file
+        # Passing the data to the constructor also sets min_ts and max_ts
+        return SpikesFile(addresses, timestamps)
 
     @staticmethod
     def loadCSVLocalization(path, delimiter=','):

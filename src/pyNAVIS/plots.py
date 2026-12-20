@@ -66,7 +66,7 @@ class Plots:
         mid_address = settings.num_channels * (settings.on_off_both + 1)
 
         if start_at_zero and spikes_file.min_ts != 0:
-            Functions.adapt_timestamps(spikes_file, settings)
+            Functions.start_timestamps_at_zero(spikes_file, settings)
 
         if settings.mono_stereo == 0:
             plt.scatter(spikes_file.timestamps[0::dot_freq], spikes_file.addresses[0::dot_freq],
@@ -128,7 +128,7 @@ class Plots:
 
         # In range timestamps
         if start_at_zero and spikes_file.min_ts != 0:
-            Functions.adapt_timestamps(spikes_file, settings)
+            Functions.start_timestamps_at_zero(spikes_file, settings)
 
         total_time = spikes_file.max_ts - spikes_file.min_ts
         last_time = spikes_file.min_ts
@@ -360,7 +360,7 @@ class Plots:
 
             # In range timestamps
             if start_at_zero and spikes_file.min_ts != 0:
-                Functions.adapt_timestamps(spikes_file, settings)
+                Functions.start_timestamps_at_zero(spikes_file, settings)
 
             total_time = spikes_file.max_ts - spikes_file.min_ts
             last_time = spikes_file.min_ts
@@ -480,7 +480,7 @@ class Plots:
             neuron_id_labels.append(str(i))
 
         # REPRESENTATION
-        plt.style.use('seaborn-ticks')
+        plt.style.use('seaborn-v0_8-ticks')
         htmap_fig, htmap_ax = plt.subplots()
         htmap_fig.canvas.manager.set_window_title(graph_title)
 

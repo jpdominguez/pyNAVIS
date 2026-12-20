@@ -20,16 +20,12 @@
 #################################################################################
 
 
-import copy
-# import random
 import numpy as np
 import time
 import os
-from bisect import bisect_left, bisect_right
 
 from .functions import Functions
 from .savers import Savers
-from .utils import Utils
 from .objects import SpikesFile
 
 class Splitters:
@@ -53,26 +49,30 @@ class Splitters:
         """
 
         #THIS IS NOT NEEDED IF TS ARE SORTED
-        aedat_addr_ts = list(zip(spikes_file.addresses, spikes_file.timestamps))
-        aedat_addr_ts = sorted(aedat_addr_ts, key=Utils.getKey)
-        spikes_file_new = copy.deepcopy(spikes_file)
-        spikes_file_new = Utils.extract_addr_and_ts(aedat_addr_ts)
+        addresses = np.asarray(spikes_file.addresses)
+        timestamps = np.asarray(spikes_file.timestamps)
+        order = np.argsort(timestamps, kind='stable')
+        addresses = addresses[order]
+        timestamps = timestamps[order]
 
         if end == -1:
-            end = np.max(spikes_file.timestamps)
+            end = timestamps[-1]
 
-        a =  bisect_left(spikes_file_new.timestamps, init)
-        b =  bisect_right(spikes_file_new.timestamps, end)
+        a = np.searchsorted(timestamps, init, side='left')
+        b = np.searchsorted(timestamps, end, side='right')
 
-        spikes_file_new.addresses = spikes_file_new.addresses[a:b]
-        spikes_file_new.timestamps = spikes_file_new.timestamps[a:b]
+        spikes_file_new = SpikesFile([], [])
+        spikes_file_new.adapted = getattr(spikes_file, 'adapted', False)
+        spikes_file_new.addresses = addresses[a:b].tolist()
+        spikes_file_new.timestamps = timestamps[a:b]
 
         if settings.reset_timestamp == True:
             minimum_ts = np.min(spikes_file_new.timestamps)
-            # Ensure timestamps are a numpy array and subtract minimum_ts vectorized
-            spikes_file_new.timestamps = np.array(spikes_file_new.timestamps) - minimum_ts
+            spikes_file_new.timestamps = spikes_file_new.timestamps - minimum_ts
         spikes_file_new.min_ts = np.min(spikes_file_new.timestamps)
         spikes_file_new.max_ts = np.max(spikes_file_new.timestamps)
+        if not settings.reset_timestamp:
+            spikes_file_new.timestamps = spikes_file_new.timestamps.tolist()
 
         if return_save_both == 0:
             return spikes_file_new
@@ -104,32 +104,34 @@ class Splitters:
                 SpikesFile: SpikesFile containing the processed input file. Returned only if return_save_both is either 0 or 2.
         """
 
-        current_ts = 0  # Timestamp of the current spike that it's being processed.
-        spikes_processed = 0    # Number of spikes processed. Used to avoid saving spikes before the FIFO has filled completely.
-        buffer_ts = np.zeros(int(noise_threshold))  # FIFO.
-        spikes_filtered = SpikesFile([], [])  # SpikesFile where the output will be saved.
+        fifo_size = int(noise_threshold)
+        if fifo_size < 1:
+            raise ValueError("noise_threshold must be at least 1")
 
         if verbose == True: start_time = time.time()
 
-        for i in range(len(spikes_file.timestamps)):
-            current_ts = spikes_file.timestamps[i]
-            current_addr = spikes_file.addresses[i]
+        addresses = np.asarray(spikes_file.addresses)
+        timestamps = np.asarray(spikes_file.timestamps)
+        float_timestamps = timestamps.astype(np.float64)    # Avoids unsigned integer underflows.
 
-            buffer_ts = np.roll(buffer_ts, -1)  # Shifting the information of the FIFO.
-            buffer_ts[-1] = current_ts
+        # Spikes are only evaluated once the FIFO has filled completely.
+        indexes = np.arange(int(np.ceil(noise_threshold)) - 1, len(timestamps))
 
-            spikes_processed +=1
+        # Compare each spike with the oldest one in the FIFO at that moment.
+        elapsed = float_timestamps[indexes] - float_timestamps[indexes - fifo_size + 1]
+        indexes = indexes[elapsed <= bin_width * 1000]
 
-            if ((current_ts - buffer_ts[0]) <= bin_width * 1000) and (spikes_processed >= noise_threshold):
-                spikes_filtered.addresses.append(current_addr)
-                spikes_filtered.timestamps.append(current_ts) 
+        spikes_filtered = SpikesFile(addresses[indexes], timestamps[indexes])  # SpikesFile where the output will be saved.
+        spikes_filtered.adapted = getattr(spikes_file, 'adapted', False)
+        spikes_filtered.addresses = spikes_filtered.addresses.tolist()
+        spikes_filtered.timestamps = spikes_filtered.timestamps.tolist()
 
         if verbose == True: print('SEGMENTER_RT CALCULATION', time.time() - start_time)
 
         if return_save_both == 0:
             return spikes_filtered
         elif return_save_both == 1 or return_save_both == 2:
-            Savers.save_as_any(spikes_filtered, path=path, output_format=output_format) 
+            Savers.save_as_any(spikes_filtered, path=path, output_format=output_format, settings=settings) 
             if return_save_both == 2:
                 return spikes_filtered
 
@@ -156,11 +158,13 @@ class Splitters:
         new_spikes_file = SpikesFile([], [])
         spikes_filtered = Splitters.segmenter_RT(spikes_file,noise_threshold, bin_width, return_save_both = 0)
 
-        for i in range(1, len(spikes_filtered.timestamps)):
-            if spikes_filtered.timestamps[i] - spikes_filtered.timestamps[i-1] >= bin_width:
+        num_spikes = len(spikes_filtered.timestamps)
+        for i in range(1, num_spikes + 1):
+            # Split at every silence of at least bin_width (ms, while timestamps are in microseconds), and after the last spike
+            if i == num_spikes or spikes_filtered.timestamps[i] - spikes_filtered.timestamps[i-1] >= bin_width * 1000:
                 new_spikes_file.addresses = spikes_filtered.addresses[index_previous_split:i]
                 new_spikes_file.timestamps = spikes_filtered.timestamps[index_previous_split:i]
                 index_previous_split = i
                 number_of_splits_generated += 1
 
-                Savers.save_as_any(new_spikes_file, os.join(path, "split") + str(number_of_splits_generated), output_format, settings)
+                Savers.save_as_any(new_spikes_file, os.path.join(path, "split") + str(number_of_splits_generated), output_format, settings)
