@@ -89,7 +89,7 @@ New functionalities or improvements to the existing project are welcome. To cont
 <li> Push this branch to your GitHub project.</li>
 <li> Open a <a href="https://github.com/jpdominguez/pyNAVIS/pulls">Pull Request</a>.</li>
 <li> Discuss, and optionally continue committing.</li>
-<li> Wait untill the project owner merges or closes the Pull Request.</li>
+<li> Wait until the project owner merges or closes the Pull Request.</li>
 </ol>
 If it is a new feature request (e.g., a new functionality), post an issue to discuss this new feature before you start coding. If the project owner approves it, assign the issue to yourself and then do the steps above.
 </p>
